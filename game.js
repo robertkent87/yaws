@@ -407,7 +407,7 @@ BasicGame.Game.prototype = {
                 var rightBullet = this.enemyBulletPool.getFirstExists(false);
                 rightBullet.reset(this.boss.x + 10 - i * 10, this.boss.y + 20);
 
-                if (this.boss.health > 250){
+                if (this.boss.health > this.bossInitialHealth / 2){
                     //aim directly at player
                     this.physics.arcade.moveToObject(leftBullet, this.player, 150);
                     this.physics.arcade.moveToObject(rightBullet, this.player, 150);
