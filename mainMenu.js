@@ -14,8 +14,6 @@ BasicGame.MainMenu.prototype = {
 
         this.add.sprite(0, 0, 'titlepage');
 
-        console.log(this.game.width);
-
         this.loadingText = this.add.text(this.game.width/2, 520, "Press Z or tap game to start", {
             font: "18px '8bit_wondernominal'",
             fill: "#fff"
