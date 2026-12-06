@@ -16,6 +16,8 @@
   - [ ] Bullets fired in a spiral or helix pattern.
   - [ ] Bullets that orbit the player.
 - [ ] Shield power-up: surrounds the player for a short time and blocks damage from all bullets.
+- [ ] Expand the controls (currently arrow keys to move and Z to fire, or hold the mouse/touch to move and fire):
+  - [ ] Controller (gamepad) support.
 - [ ] Level progress and boss pacing:
   - [ ] The boss appears too early: it currently spawns as soon as the score reaches 2000 (see `game.js`).
   - [ ] Show a progress bar at the side of the play area that fills as you move through the level.
