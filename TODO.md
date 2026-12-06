@@ -12,6 +12,7 @@
 - [ ] Enemies shouldn't shoot backward
 - [ ] Bigger bullets/bigger sprites
 - [ ] Super ability
+- [ ] Upgrade Phaser from the vendored v2.0.6 to the latest release. Moving to Phaser 3 or later is a rewrite rather than a drop-in swap: states become scenes, groups and pools work differently, and the loader and scale manager APIs have changed.
 
 ## Known issues
 
