@@ -117,7 +117,7 @@ Several files in `assets/` are not loaded yet: `bomb.png`, `bomb-blast.png`, `de
 
 ### Planned features
 
-From the list in `index.html`: a better font, a boss health bar, a repair power-up, better animations and tweens, a leaderboard, burst shots, music, stopping enemies from shooting backwards, bigger bullets and sprites, and a super ability.
+Upcoming features and known issues are tracked in [TODO.md](TODO.md).
 
 ## License
 
