@@ -383,7 +383,10 @@ BasicGame.Game.prototype = {
 
     enemyFire: function (){
         this.shooterPool.forEachAlive(function (shooter){
-            if (this.time.now > shooter.nextShotAt && this.enemyBulletPool.countDead() > 0){
+            // only fire while the player is below, so shots never go back up the screen
+            if (shooter.y < this.player.y
+                && this.time.now > shooter.nextShotAt
+                && this.enemyBulletPool.countDead() > 0){
                 var bullet = this.enemyBulletPool.getFirstExists(false);
                 bullet.reset(shooter.x, shooter.y);
                 this.physics.arcade.moveToObject(bullet, this.player, 150);

@@ -12,7 +12,7 @@
 - [ ] Leaderboard
 - [ ] Burst shots
 - [ ] Music
-- [ ] Enemies shouldn't shoot backward
+- [x] Enemies shouldn't shoot backward
 - [ ] Bigger bullets/bigger sprites
 - [ ] Super ability
 - [ ] More varied weapon pickups (currently the only power-up widens the spread shot):
