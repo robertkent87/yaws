@@ -9,6 +9,7 @@
 - [ ] Boss health bar
 - [ ] Repair powerup
 - [ ] Better animations/tweens
+- [ ] Aircraft shadows
 - [ ] Leaderboard
 - [ ] Burst shots
 - [ ] Music
