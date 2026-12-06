@@ -12,6 +12,10 @@
 - [ ] Enemies shouldn't shoot backward
 - [ ] Bigger bullets/bigger sprites
 - [ ] Super ability
+- [ ] More varied weapon pickups (currently the only power-up widens the spread shot):
+  - [ ] Bullets fired in a spiral or helix pattern.
+  - [ ] Bullets that orbit the player.
+- [ ] Shield power-up: surrounds the player for a short time and blocks damage from all bullets.
 - [ ] Level progress and boss pacing:
   - [ ] The boss appears too early: it currently spawns as soon as the score reaches 2000 (see `game.js`).
   - [ ] Show a progress bar at the side of the play area that fills as you move through the level.
