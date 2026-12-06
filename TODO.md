@@ -2,6 +2,9 @@
 
 ## Upcoming features
 
+- [ ] Upgrade Phaser from the vendored v2.0.6 to the latest release. Moving to Phaser 3 or later is a rewrite rather than a drop-in swap: states become scenes, groups and pools work differently, and the loader and scale manager APIs have changed.
+  - Do this before the larger features below (progress bar and mini bosses, new weapons, shield, boss health bar, gamepad support). They depend heavily on Phaser's graphics, physics and input APIs, so building them on v2.0.6 would mean building them twice.
+  - Fix the known issues and "Enemies shouldn't shoot backward" first: they are quick game-logic fixes that carry over, and they leave the current game as a correct reference to test the rewrite against.
 - [ ] Better font
 - [ ] Boss health bar
 - [ ] Repair powerup
@@ -22,7 +25,6 @@
   - [ ] The boss appears too early: it currently spawns as soon as the score reaches 2000 (see `game.js`).
   - [ ] Show a progress bar at the side of the play area that fills as you move through the level.
   - [ ] Spawn a mini boss at one-third and at two-thirds of the way through, and the final boss when the bar is full.
-- [ ] Upgrade Phaser from the vendored v2.0.6 to the latest release. Moving to Phaser 3 or later is a rewrite rather than a drop-in swap: states become scenes, groups and pools work differently, and the loader and scale manager APIs have changed.
 
 ## Known issues
 
