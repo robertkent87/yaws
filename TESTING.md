@@ -8,6 +8,7 @@ The game has no automated tests. Work through this list after any change that co
 - [ ] The title page fills the 576×768 game area, top-left aligned.
 - [ ] "Press Z or tap game to start" is centred near the bottom, in the 8-bit font, with a black outline.
 - [ ] Pressing Z, or clicking/tapping the game, starts a game.
+- [ ] Holding Z or the mouse button through the end of a game returns to the menu but doesn't start a new game until Z or the mouse is pressed again.
 
 ## Start of a game
 
@@ -76,7 +77,3 @@ The game has no automated tests. Work through this list after any change that co
 - [ ] Music from the last game doesn't overlap or pile up after several games.
 - [ ] Nothing left over from the last game (text, explosions, enemies) is still on screen.
 - [ ] After 3 or more games in a row, the console is still free of errors and performance is the same.
-
-## Known quirks (current behaviour, not bugs to fix during an upgrade)
-
-- Holding Z through the end of a game goes back to the menu and starts a new game straight away, because the menu also checks whether Z is held.

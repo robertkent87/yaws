@@ -31,6 +31,6 @@
 
 - [x] Boss only uses one firing pattern: `enemyFire()` aims straight at the player while `boss.health > 250`, but `bossInitialHealth` is `100`, so only the spread pattern is ever used.
 - [x] Mobile layout: `index.html` has no viewport meta tag, so phones lay the page out about 980 px wide and the game isn't scaled to the screen. Phaser 2's `forceLandscape` setting was dropped in the Phaser 4 upgrade (Phaser 4 has no equivalent, and the game is portrait anyway).
-- [ ] Holding Z (or the pointer) through the end of a game goes back to the menu and starts a new game straight away, because the menu also checks whether Z is held. Starting should need a fresh press.
+- [x] Holding Z (or the pointer) through the end of a game goes back to the menu and starts a new game straight away, because the menu also checks whether Z is held. Starting should need a fresh press.
 - [x] Remove the "Upcoming features" list from the index page and keep it only in this to-do list. `index.html` still shows an old hard-coded copy that is out of date, and loads Bootstrap from a CDN only to style it.
 - [x] Remove leftover `console.log` calls in `mainMenu.js` (game width) and `enemyFire()` in `game.js` (boss health on every volley).

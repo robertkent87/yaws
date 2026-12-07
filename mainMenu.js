@@ -21,16 +21,15 @@ Object.assign(BasicGame.MainMenu.prototype, {
         this.loadingText.setStroke('#000000', 2);
         BasicGame.centreText(this.loadingText, 0.5);
 
-        this.zKey = this.input.keyboard.addKey('Z');
+        //  Start only on a fresh press, so a key or pointer still held from the end of the last game
+        //  doesn't start a new one straight away. Key repeats (from holding Z) are ignored.
+        this.input.keyboard.on('keydown-Z', function (event) {
+            if (!event.repeat) {
+                this.startGame();
+            }
+        }, this);
 
-    },
-
-    update: function () {
-
-        if (this.zKey.isDown || this.input.activePointer.isDown) {
-            this.startGame();
-        }
-        //  Do some nice funky main menu effect here
+        this.input.on('pointerdown', this.startGame, this);
 
     },
 
