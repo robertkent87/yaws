@@ -24,6 +24,7 @@ Object.assign(BasicGame.Game.prototype, {
         this.setupDebugMode();
 
         this.cursors = this.input.keyboard.createCursorKeys();
+        this.zKey = this.input.keyboard.addKey('Z');
         this.gameOver = false;
     },
 
@@ -160,30 +161,30 @@ Object.assign(BasicGame.Game.prototype, {
     },
 
     checkCollisions: function (){
-        this.physics.arcade.overlap(
+        this.physics.overlap(
             this.bulletPool, this.enemyPool, this.enemyHit, null, this
         );
-        this.physics.arcade.overlap(
+        this.physics.overlap(
             this.bulletPool, this.shooterPool, this.enemyHit, null, this
         );
-        this.physics.arcade.overlap(
+        this.physics.overlap(
             this.player, this.enemyPool, this.playerHit, null, this
         );
-        this.physics.arcade.overlap(
+        this.physics.overlap(
             this.player, this.shooterPool, this.playerHit, null, this
         );
-        this.physics.arcade.overlap(
+        this.physics.overlap(
             this.player, this.enemyBulletPool, this.playerHit, null, this
         );
-        this.physics.arcade.overlap(
+        this.physics.overlap(
             this.player, this.powerUpPool, this.playerPowerUp, null, this
         );
 
         if (this.bossApproaching === false){
-            this.physics.arcade.overlap(
+            this.physics.overlap(
                 this.bulletPool, this.bossPool, this.enemyHit, null, this
             );
-            this.physics.arcade.overlap(
+            this.physics.overlap(
                 this.player, this.bossPool, this.playerHit, null, this
             );
         }
@@ -276,33 +277,33 @@ Object.assign(BasicGame.Game.prototype, {
             return;
         }
 
-        if (this.nextEnemyAt < this.time.now && this.enemyPool.countDead() > 0){
+        if (this.nextEnemyAt < this.time.now && this.enemyPool.countActive(false) > 0){
             this.nextEnemyAt = this.time.now + this.enemyDelay;
 
-            var enemy = this.enemyPool.getFirstExists(false);
-            enemy.reset(this.rnd.integerInRange(20, this.game.width - 20), 0, this.enemyInitialHealth);
-            enemy.body.velocity.y = this.rnd.integerInRange(30, 60);
-            enemy.play('fly');
+            var enemy = this.enemyPool.getFirstDead(false);
+            this.spawn(enemy, Phaser.Math.RND.integerInRange(20, this.scale.width - 20), 0, this.enemyInitialHealth);
+            enemy.body.velocity.y = Phaser.Math.RND.integerInRange(30, 60);
+            enemy.play('greenEnemy-fly');
         }
 
-        if (this.nextShooterAt < this.time.now && this.shooterPool.countDead() > 0){
+        if (this.nextShooterAt < this.time.now && this.shooterPool.countActive(false) > 0){
             this.nextShooterAt = this.time.now + this.shooterDelay;
 
-            var shooter = this.shooterPool.getFirstExists(false);
-            shooter.reset(this.rnd.integerInRange(20, this.game.width - 20), 0, this.shooterIntialHealth);
+            var shooter = this.shooterPool.getFirstDead(false);
+            this.spawn(shooter, Phaser.Math.RND.integerInRange(20, this.scale.width - 20), 0, this.shooterIntialHealth);
 
             // destination to fly to
-            var target = this.rnd.integerInRange(20, this.game.width - 20);
+            var target = Phaser.Math.RND.integerInRange(20, this.scale.width - 20);
 
             // rotate & move to target
-            shooter.rotation = this.physics.arcade.moveToXY(
+            shooter.rotation = this.physics.moveTo(
                 shooter,
                 target,
                 768,
-                this.rnd.integerInRange(30, 80)
+                Phaser.Math.RND.integerInRange(30, 80)
             ) - Math.PI / 2;
 
-            shooter.play('fly');
+            shooter.play('whiteEnemy-fly');
 
             shooter.nextShotAt = 0;
         }
@@ -324,12 +325,14 @@ Object.assign(BasicGame.Game.prototype, {
             this.player.body.velocity.y = this.player.speed;
         }
 
-        if (this.game.input.activePointer.isDown
-            && this.game.physics.arcade.distanceToPointer(this.player) > 15){
-            this.game.physics.arcade.moveToPointer(this.player, this.player.speed);
+        var pointer = this.input.activePointer;
+
+        if (pointer.isDown
+            && Phaser.Math.Distance.Between(this.player.x, this.player.y, pointer.worldX, pointer.worldY) > 15){
+            this.physics.moveTo(this.player, pointer.worldX, pointer.worldY, this.player.speed);
         }
 
-        if (this.input.keyboard.isDown(Phaser.Keyboard.Z) || this.input.activePointer.isDown){
+        if (this.zKey.isDown || pointer.isDown){
             if (this.returnText && this.returnText.exists){
                 this.quitGame();
             } else {
@@ -460,44 +463,45 @@ Object.assign(BasicGame.Game.prototype, {
             return;
         }
 
-        this.shooterPool.forEachAlive(function (shooter){
+        this.shooterPool.getChildren().forEach(function (shooter){
             // only fire while the player is below, so shots never go back up the screen
-            if (shooter.y < this.player.y
+            if (shooter.active
+                && shooter.y < this.player.y
                 && this.time.now > shooter.nextShotAt
-                && this.enemyBulletPool.countDead() > 0){
-                var bullet = this.enemyBulletPool.getFirstExists(false);
-                bullet.reset(shooter.x, shooter.y);
-                this.physics.arcade.moveToObject(bullet, this.player, 150);
+                && this.enemyBulletPool.countActive(false) > 0){
+                var bullet = this.enemyBulletPool.getFirstDead(false);
+                this.spawn(bullet, shooter.x, shooter.y);
+                this.physics.moveToObject(bullet, this.player, 150);
                 shooter.nextShotAt = this.time.now + this.shooterShotDelay;
                 this.enemyFireSFX.play();
             }
         }, this);
 
         if (this.bossApproaching === false
-            && this.boss.alive
+            && this.boss.active
             && this.boss.nextShotAt < this.time.now
-            && this.enemyBulletPool.countDead() > 9){
+            && this.enemyBulletPool.countActive(false) > 9){
 
             this.boss.nextShotAt = this.time.now + 1000;
             this.enemyFireSFX.play();
 
             for (var i = 0; i < 5; i++){
-                var leftBullet = this.enemyBulletPool.getFirstExists(false);
-                leftBullet.reset(this.boss.x - 10 - i * 10, this.boss.y + 20);
+                var leftBullet = this.enemyBulletPool.getFirstDead(false);
+                this.spawn(leftBullet, this.boss.x - 10 - i * 10, this.boss.y + 20);
 
-                var rightBullet = this.enemyBulletPool.getFirstExists(false);
-                rightBullet.reset(this.boss.x + 10 - i * 10, this.boss.y + 20);
+                var rightBullet = this.enemyBulletPool.getFirstDead(false);
+                this.spawn(rightBullet, this.boss.x + 10 - i * 10, this.boss.y + 20);
 
                 if (this.boss.health > this.bossInitialHealth / 2){
                     //aim directly at player
-                    this.physics.arcade.moveToObject(leftBullet, this.player, 150);
-                    this.physics.arcade.moveToObject(rightBullet, this.player, 150);
+                    this.physics.moveToObject(leftBullet, this.player, 150);
+                    this.physics.moveToObject(rightBullet, this.player, 150);
                 } else {
                     // aim off centre
-                    this.physics.arcade.moveToXY(
+                    this.physics.moveTo(
                         leftBullet, this.player.x - i * 100, this.player.y, 150
                     );
-                    this.physics.arcade.moveToXY(
+                    this.physics.moveTo(
                         rightBullet, this.player.x + i * 100, this.player.y, 150
                     );
                 }
@@ -506,15 +510,12 @@ Object.assign(BasicGame.Game.prototype, {
     },
 
     setupPlayer: function (){
-        this.player = this.add.sprite(400, 650, 'player');
-        this.player.anchor.setTo(0.5, 0.5);
-        this.player.animations.add('fly', [0, 1, 2], 20, true);
-        this.player.animations.add('ghost', [3, 0, 3, 1], 20, true);
-        this.player.play('fly');
-        this.game.physics.enable(this.player, Phaser.Physics.ARCADE);
+        this.player = this.physics.add.sprite(400, 650, 'player');
+        this.player.play('player-fly');
         this.player.speed = 300;
         this.player.body.collideWorldBounds = true;
-        this.player.body.setSize(20, 20, 0, -5);
+        // a 20x20 hitbox centred 5px above the middle of the 64x64 frame
+        this.player.body.setSize(20, 20).setOffset(22, 17);
         this.weaponLevel = 0;
     },
 
@@ -633,26 +634,26 @@ Object.assign(BasicGame.Game.prototype, {
     },
 
     explode: function (sprite){
-        if (this.explosionPool.countDead() === 0){
+        if (this.explosionPool.countActive(false) === 0){
             return
         }
 
-        var explosion = this.explosionPool.getFirstExists(false);
-        explosion.reset(sprite.x, sprite.y);
-        explosion.play('boom', 15, false, true);
+        var explosion = this.explosionPool.getFirstDead(false);
+        this.spawn(explosion, sprite.x, sprite.y);
+        explosion.play('explosion-boom');
 
         explosion.body.velocity.x = sprite.body.velocity.x;
         explosion.body.velocity.y = sprite.body.velocity.y;
     },
 
     smallExplode: function (sprite){
-        if (this.smallExplosionPool.countDead() === 0){
+        if (this.smallExplosionPool.countActive(false) === 0){
             return
         }
 
-        var explosion = this.smallExplosionPool.getFirstExists(false);
-        explosion.reset(sprite.x, sprite.y);
-        explosion.play('boom', 15, false, true);
+        var explosion = this.smallExplosionPool.getFirstDead(false);
+        this.spawn(explosion, sprite.x, sprite.y);
+        explosion.play('explosion-boom');
 
         explosion.body.velocity.x = sprite.body.velocity.x;
         explosion.body.velocity.y = sprite.body.velocity.y;
@@ -674,23 +675,23 @@ Object.assign(BasicGame.Game.prototype, {
         var life = this.lives.getFirstAlive();
 
         if (life){
-            life.kill();
+            life.setActive(false).setVisible(false);
             this.weaponLevel = 0;
 
             this.powerup1_remaining = 0;
             this.drawPowerUpBar();
 
             this.ghostUntil = this.time.now + 3000;
-            this.player.play('ghost');
+            this.player.play('player-ghost');
         } else {
             this.explode(player);
-            player.kill();
+            this.kill(player);
             this.displayEnd(false);
         }
     },
 
     fire: function (){
-        if (!this.player.alive || this.nextShotAt > this.time.now){
+        if (!this.player.active || this.nextShotAt > this.time.now){
             return;
         }
 
@@ -700,41 +701,41 @@ Object.assign(BasicGame.Game.prototype, {
         var bullet;
 
         if (this.weaponLevel === 0){
-            if (this.bulletPool.countDead() === 0){
+            if (this.bulletPool.countActive(false) === 0){
                 return;
             }
 
-            bullet = this.bulletPool.getFirstExists(false);
-            bullet.reset(this.player.x, this.player.y - 20);
+            bullet = this.bulletPool.getFirstDead(false);
+            this.spawn(bullet, this.player.x, this.player.y - 20);
             bullet.angle = 0;
             bullet.body.velocity.y = -500;
         } else {
-            if (this.bulletPool.countDead() < this.weaponLevel * 2){
+            if (this.bulletPool.countActive(false) < this.weaponLevel * 2){
                 return;
             }
 
             for (var i = 0; i < this.weaponLevel; i++){
-                bullet = this.bulletPool.getFirstExists(false);
+                bullet = this.bulletPool.getFirstDead(false);
 
                 // spawn left bullet slightly left off center
-                bullet.reset(this.player.x - (10 + i * 6), this.player.y - 20);
+                this.spawn(bullet, this.player.x - (10 + i * 6), this.player.y - 20);
                 bullet.angle = -5 - i * 10;
 
                 // the left bullets spread from -95 degrees to -135 degrees
-                this.physics.arcade.velocityFromAngle(
+                this.physics.velocityFromAngle(
                     -95 - i * 10,
                     500,
                     bullet.body.velocity
                 );
 
-                bullet = this.bulletPool.getFirstExists(false);
+                bullet = this.bulletPool.getFirstDead(false);
 
                 // spawn right bullet slightly right off center
-                bullet.reset(this.player.x + (10 + i * 6), this.player.y - 20);
+                this.spawn(bullet, this.player.x + (10 + i * 6), this.player.y - 20);
                 bullet.angle = 5 + i * 10;
 
                 // the right bullets spread from -85 degrees to -45
-                this.physics.arcade.velocityFromAngle(
+                this.physics.velocityFromAngle(
                     -85 + i * 10,
                     500,
                     bullet.body.velocity
@@ -746,16 +747,16 @@ Object.assign(BasicGame.Game.prototype, {
     enemyHit: function (bullet, enemy){
         bullet.body.velocity.y = enemy.body.velocity.y;
         bullet.body.velocity.x = 0;
-        bullet.kill();
+        this.kill(bullet);
         this.smallExplode(bullet);
         this.damageEnemy(enemy, 1);
     },
 
     damageEnemy: function (enemy, damage){
-        enemy.damage(damage);
+        this.damageSprite(enemy, damage);
 
-        if (enemy.alive){
-            enemy.play('hit');
+        if (enemy.active){
+            enemy.play(enemy.texture.key + '-hit');
         } else {
             this.explode(enemy);
             this.explosionSFX.play();
@@ -777,13 +778,13 @@ Object.assign(BasicGame.Game.prototype, {
     },
 
     spawnPowerUp: function (enemy){
-        if (this.powerUpPool.countDead() === 0 || this.weaponLevel === 5){
+        if (this.powerUpPool.countActive(false) === 0 || this.weaponLevel === 5){
             return;
         }
 
-        if (this.rnd.frac() < enemy.dropRate){
-            var powerUp = this.powerUpPool.getFirstExists(false);
-            powerUp.reset(enemy.x, enemy.y);
+        if (Phaser.Math.RND.frac() < enemy.dropRate){
+            var powerUp = this.powerUpPool.getFirstDead(false);
+            this.spawn(powerUp, enemy.x, enemy.y);
             powerUp.body.velocity.y = 100;
         }
     },
