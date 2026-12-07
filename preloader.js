@@ -1,26 +1,24 @@
-
-BasicGame.Preloader = function (game) {
-
-  this.background = null;
-  this.preloadBar = null;
-
-  //this.ready = false;
-
+BasicGame.Preloader = class extends Phaser.Scene {
+  constructor () {
+    super('Preloader');
+  }
 };
 
-BasicGame.Preloader.prototype = {
+Object.assign(BasicGame.Preloader.prototype, {
 
   preload: function () {
 
     //  Show the loading progress bar asset we loaded in boot.js
-    this.stage.backgroundColor = '#2d2d2d';
+    this.cameras.main.setBackgroundColor('#2d2d2d');
 
-    this.preloadBar = this.add.sprite(206, 400, 'preloaderBar');
-    this.add.text(this.game.width/2, 360, "Loading...", { font: "32px monospace", fill: "#fff" }).anchor.setTo(0.5, 0.5);
+    this.preloadBar = this.add.sprite(206, 400, 'preloaderBar').setOrigin(0, 0);
+    this.add.text(this.scale.width/2, 360, "Loading...", { font: "32px monospace", color: "#fff" }).setOrigin(0.5, 0.5);
 
-    //  This sets the preloadBar sprite as a loader sprite.
-    //  What that does is automatically crop the sprite from 0 to full-width as the files below are loaded in.
-    this.load.setPreloadSprite(this.preloadBar);
+    //  Crop the loading bar from 0 to full width as the files below are loaded in.
+    this.preloadBar.setCrop(0, 0, 0, this.preloadBar.height);
+    this.load.on('progress', function (progress) {
+      this.preloadBar.setCrop(0, 0, this.preloadBar.width * progress, this.preloadBar.height);
+    }, this);
 
     //  Here we load the rest of the assets our game needs.
     this.load.image('titlepage', 'assets/titlepage.png');
@@ -31,11 +29,11 @@ BasicGame.Preloader.prototype = {
     this.load.image('enemyBullet', 'assets/bullet.png');
     this.load.image('powerup1', 'assets/powerup-scatter.png');
     this.load.image('powerupbar', 'assets/powerup-bar.png');
-    this.load.spritesheet('greenEnemy', 'assets/enemy.png', 32, 32);
-    this.load.spritesheet('whiteEnemy', 'assets/shooting-enemy.png', 32, 32);
-    this.load.spritesheet('boss', 'assets/boss.png', 93, 75);
-    this.load.spritesheet('explosion', 'assets/explosion.png', 32, 32);
-    this.load.spritesheet('player', 'assets/player.png', 64, 64);
+    this.load.spritesheet('greenEnemy', 'assets/enemy.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('whiteEnemy', 'assets/shooting-enemy.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('boss', 'assets/boss.png', { frameWidth: 93, frameHeight: 75 });
+    this.load.spritesheet('explosion', 'assets/explosion.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('player', 'assets/player.png', { frameWidth: 64, frameHeight: 64 });
     this.load.audio('explosion', ['assets/explosion.mp3']);
     this.load.audio('playerExplosion', ['assets/player-explosion.wav']);
     this.load.audio('enemyFire', ['assets/synthetic_gunshot_2.ogg']);
@@ -50,27 +48,38 @@ BasicGame.Preloader.prototype = {
   },
 
   create: function () {
-    //  Once the load has finished we disable the crop because we're going to sit in the update loop for a short while as the music decodes
-    this.preloadBar.cropEnabled = false;
+    //  Once the load has finished we remove the crop
+    this.preloadBar.setCrop();
+
+    this.createAnimations();
+
+    this.scene.start('MainMenu');
   },
 
-  update: function () {
+  //  Animations are global in Phaser, so they are created once here rather than every time a game starts.
+  //  Keys are prefixed with the texture key, e.g. 'greenEnemy-fly'.
+  createAnimations: function () {
+    var anims = this.anims;
 
-    //  You don't actually need to do this, but I find it gives a much smoother game experience.
-    //  Basically it will wait for our audio file to be decoded before proceeding to the MainMenu.
-    //  You can jump right into the menu if you want and still play the music, but you'll have a few
-    //  seconds of delay while the mp3 decodes - so if you need your music to be in-sync with your menu
-    //  it's best to wait for it to decode here first, then carry on.
-    
-    //  If you don't have any music in your game then put the game.state.start line into the create function and delete
-    //  the update function completely.
-    
-    //if (this.cache.isSoundDecoded('titleMusic') && this.ready == false)
-    //{
-    //  this.ready = true;
-      this.state.start('MainMenu');
-    //}
+    var add = function (key, texture, frames, frameRate, repeat) {
+      anims.create({
+        key: key,
+        frames: anims.generateFrameNumbers(texture, frames ? { frames: frames } : {}),
+        frameRate: frameRate,
+        repeat: repeat
+      });
+    };
 
+    add('player-fly', 'player', [0, 1, 2], 20, -1);
+    add('player-ghost', 'player', [3, 0, 3, 1], 20, -1);
+
+    ['greenEnemy', 'whiteEnemy', 'boss'].forEach(function (texture) {
+      add(texture + '-fly', texture, [0, 1, 2], 20, -1);
+      add(texture + '-hit', texture, [3, 1, 3, 2], 20, 0);
+    });
+
+    //  every frame of the explosion sheet, played once
+    add('explosion-boom', 'explosion', null, 15, 0);
   }
 
-};
+});

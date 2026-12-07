@@ -1,17 +1,33 @@
 window.onload = function () {
 
-    //  Create your Phaser game and inject it into the gameContainer div.
-    //  We did it in a window.onload event, but you can do it anywhere (requireJS load, anonymous function, jQuery dom ready, - whatever floats your boat)
-    var game = new Phaser.Game(576, 768, Phaser.AUTO, 'gameContainer');
-
-    //  Add the States your game has.
-    //  You don't have to do this in the html, it could be done in your Boot state too, but for simplicity I'll keep it here.
-    game.state.add('Boot', BasicGame.Boot);
-    game.state.add('Preloader', BasicGame.Preloader);
-    game.state.add('MainMenu', BasicGame.MainMenu);
-    game.state.add('Game', BasicGame.Game);
-
-    //  Now start the Boot state.
-    game.state.start('Boot');
+    //  Create the Phaser game and inject it into the gameContainer div.
+    //  The scenes are defined on the global BasicGame object by the other scripts; the first one in the list starts automatically.
+    var game = new Phaser.Game({
+        type: Phaser.AUTO,
+        width: 576,
+        height: 768,
+        parent: 'gameContainer',
+        backgroundColor: '#000000',
+        physics: {
+            default: 'arcade',
+            arcade: {
+                //  Set to true to draw physics bodies (hitboxes) and velocities
+                debug: false
+            }
+        },
+        input: {
+            //  Unless you specifically know your game needs to support multi-touch I would recommend keeping this at 1
+            activePointers: 1
+        },
+        scale: {
+            autoCenter: Phaser.Scale.CENTER_HORIZONTALLY
+        },
+        scene: [
+            BasicGame.Boot,
+            BasicGame.Preloader,
+            BasicGame.MainMenu,
+            BasicGame.Game
+        ]
+    });
 
 };
