@@ -1,9 +1,15 @@
-BasicGame.Game = function (game){
-
+BasicGame.Game = class extends Phaser.Scene {
+    constructor (){
+        super('Game');
+    }
 };
 
-BasicGame.Game.prototype = {
+Object.assign(BasicGame.Game.prototype, {
     create: function (){
+        // the scene object is reused for every game, so clear anything left over from the last one
+        this.bossSpawned = false;
+        this.bossDefeated = false;
+
         this.sea = this.add.tileSprite(0, 0, 1024, 768, 'sea');
         this.setupIslands();
 
@@ -22,28 +28,12 @@ BasicGame.Game.prototype = {
     },
 
     setupIslands: function (){
-        this.island1Pool = this.add.group();
-        this.island1Pool.enableBody = true;
-        this.island1Pool.physicsBodyType = Phaser.Physics.ARCADE;
-
-        this.island1Pool.createMultiple(5, 'island1');
-        this.island1Pool.setAll('anchor.x', 0.5);
-        this.island1Pool.setAll('anchor.y', 0.5);
-        this.island1Pool.setAll('outOfBoundsKill', true);
-        this.island1Pool.setAll('checkWorldBounds', true);
+        this.island1Pool = this.createPool('island1', 5);
 
         this.nextIsland1At = 0;
         this.nextIsland1Delay = this.getRandomInt(30, 60) * 1000;
 
-        this.island2Pool = this.add.group();
-        this.island2Pool.enableBody = true;
-        this.island2Pool.physicsBodyType = Phaser.Physics.ARCADE;
-
-        this.island2Pool.createMultiple(5, 'island2');
-        this.island2Pool.setAll('anchor.x', 0.5);
-        this.island2Pool.setAll('anchor.y', 0.5);
-        this.island2Pool.setAll('outOfBoundsKill', true);
-        this.island2Pool.setAll('checkWorldBounds', true);
+        this.island2Pool = this.createPool('island2', 5);
 
         this.nextIsland2At = 0;
         this.nextIsland2Delay = this.getRandomInt(50, 80) * 1000;
@@ -51,6 +41,81 @@ BasicGame.Game.prototype = {
 
     getRandomInt: function (min, max){
         return Math.floor(Math.random() * (max - min + 1)) + min;
+    },
+
+    // Object pool helpers. Phaser 4 sprites have no kill/reset/health/damage and groups have
+    // no outOfBoundsKill, so these stand in for the Phaser 2 versions.
+
+    // Create a pool of inactive, hidden physics sprites, each given the custom properties
+    // (such as reward and dropRate) in `properties`.
+    createPool: function (key, quantity, properties){
+        var pool = this.physics.add.group({key: key, quantity: quantity});
+
+        pool.getChildren().forEach(function (sprite){
+            this.kill(sprite);
+            Object.assign(sprite, properties);
+        }, this);
+
+        return pool;
+    },
+
+    // Bring a pooled sprite back into play at x, y with the given health (default 1).
+    // Like Phaser 2's reset(), this also zeroes its velocity.
+    spawn: function (sprite, x, y, health){
+        sprite.enableBody(true, x, y, true, true);
+        sprite.health = (health === undefined) ? 1 : health;
+        return sprite;
+    },
+
+    // Take a sprite out of play. Like Phaser 2's kill(), its velocity is kept, which the
+    // explosions rely on to drift with whatever was destroyed.
+    kill: function (sprite){
+        sprite.setActive(false).setVisible(false);
+
+        if (sprite.body){
+            sprite.body.enable = false;
+        }
+    },
+
+    damageSprite: function (sprite, amount){
+        if (!sprite.active){
+            return;
+        }
+
+        sprite.health -= amount;
+
+        if (sprite.health <= 0){
+            this.kill(sprite);
+        }
+    },
+
+    // Kill pool members that have moved completely off screen, so they can be reused.
+    // Everything spawns at least partly on screen, so new sprites are never culled.
+    cullOffscreen: function (pool){
+        var width = this.scale.width,
+            height = this.scale.height;
+
+        pool.getChildren().forEach(function (sprite){
+            if (!sprite.active){
+                return;
+            }
+
+            var halfWidth = sprite.displayWidth / 2,
+                halfHeight = sprite.displayHeight / 2;
+
+            if (sprite.x + halfWidth < 0 || sprite.x - halfWidth > width
+                || sprite.y + halfHeight < 0 || sprite.y - halfHeight > height){
+                this.kill(sprite);
+            }
+        }, this);
+    },
+
+    killAll: function (pool){
+        pool.getChildren().forEach(function (sprite){
+            if (sprite.active){
+                this.kill(sprite);
+            }
+        }, this);
     },
 
     setupDebugMode: function (){
@@ -179,34 +244,38 @@ BasicGame.Game.prototype = {
     },
 
     spawnIslands: function (){
-        var island1_pos = this.rnd.integerInRange(20, this.game.width / 2),
-            island2_pos = this.rnd.integerInRange(20, this.game.width / 2);
+        var island1_pos = Phaser.Math.RND.integerInRange(20, this.scale.width / 2),
+            island2_pos = Phaser.Math.RND.integerInRange(20, this.scale.width / 2);
 
-        var island1_width = this.island1Pool.getFirstExists(false).width;
+        var island1_width = this.island1Pool.getFirstDead(false).width;
 
         while (island2_pos > (island1_pos - (island1_width / 2)) && island2_pos < (island1_pos + (island1_width / 2))) {
-            island2_pos = this.rnd.integerInRange(20, this.game.width / 2);
+            island2_pos = Phaser.Math.RND.integerInRange(20, this.scale.width / 2);
         }
 
 
-        if (this.nextIsland1At < this.time.now && this.island1Pool.countDead() > 0){
+        if (this.nextIsland1At < this.time.now && this.island1Pool.countActive(false) > 0){
             this.nextIsland1At = this.time.now + this.nextIsland1Delay;
 
-            var island = this.island1Pool.getFirstExists(false);
-            island.reset(this.rnd.integerInRange(20, this.game.width / 2), 0);
+            var island = this.island1Pool.getFirstDead(false);
+            this.spawn(island, Phaser.Math.RND.integerInRange(20, this.scale.width / 2), 0);
             island.body.velocity.y = 10;
         }
 
-        if (this.nextIsland2At < this.time.now && this.island2Pool.countDead() > 0){
+        if (this.nextIsland2At < this.time.now && this.island2Pool.countActive(false) > 0){
             this.nextIsland2At = this.time.now + this.nextIsland2Delay;
 
-            var island = this.island2Pool.getFirstExists(false);
-            island.reset(this.rnd.integerInRange(20, this.game.width / 2), 0);
+            var island = this.island2Pool.getFirstDead(false);
+            this.spawn(island, Phaser.Math.RND.integerInRange(20, this.scale.width / 2), 0);
             island.body.velocity.y = 10;
         }
     },
 
     spawnEnemies: function (){
+        if (this.bossDefeated){
+            return;
+        }
+
         if (this.nextEnemyAt < this.time.now && this.enemyPool.countDead() > 0){
             this.nextEnemyAt = this.time.now + this.enemyDelay;
 
@@ -371,6 +440,11 @@ BasicGame.Game.prototype = {
     },
 
     update: function (){
+        [
+            this.island1Pool, this.island2Pool, this.powerUpPool, this.enemyPool,
+            this.shooterPool, this.bossPool, this.enemyBulletPool, this.bulletPool
+        ].forEach(this.cullOffscreen, this);
+
         this.sea.tilePosition.y += 0.2;
         this.spawnIslands();
 
@@ -382,6 +456,10 @@ BasicGame.Game.prototype = {
     },
 
     enemyFire: function (){
+        if (this.bossDefeated){
+            return;
+        }
+
         this.shooterPool.forEachAlive(function (shooter){
             // only fire while the player is below, so shots never go back up the screen
             if (shooter.y < this.player.y
@@ -441,70 +519,27 @@ BasicGame.Game.prototype = {
     },
 
     setupPlayerIcons: function (){
-        this.powerUpPool = this.add.group();
-        this.powerUpPool.enableBody = true;
-        this.powerUpPool.physicsBodyType = Phaser.Physics.ARCADE;
-
-        this.powerUpPool.createMultiple(50, 'powerup1');
-        this.powerUpPool.setAll('anchor.x', 0.5);
-        this.powerUpPool.setAll('anchor.y', 0.5);
-        this.powerUpPool.setAll('outOfBoundsKill', true);
-        this.powerUpPool.setAll('checkWorldBounds', true);
-        this.powerUpPool.setAll('reward', 100, false, false, 0, true);
+        this.powerUpPool = this.createPool('powerup1', 50, {reward: 100});
 
         this.lives = this.add.group();
         for (var i = 0; i < 3; i++){
             var life = this.lives.create(480 + (30 * i), 30, 'player');
-            life.scale.setTo(0.5, 0.5);
-            life.anchor.setTo(0.5, 0.5);
+            life.setScale(0.5);
         }
     },
 
     setupEnemies: function (){
-        this.enemyPool = this.add.group();
-        this.enemyPool.enableBody = true;
-        this.enemyPool.physicsBodyType = Phaser.Physics.ARCADE;
-
         // TODO set enemy hitbox
 
-        this.enemyPool.createMultiple(50, 'greenEnemy');
-        this.enemyPool.setAll('anchor.x', 0.5);
-        this.enemyPool.setAll('anchor.y', 0.5);
-        this.enemyPool.setAll('outOfBoundsKill', true);
-        this.enemyPool.setAll('checkWorldBounds', true);
-        this.enemyPool.setAll('reward', 100, false, false, 0, true);
-        this.enemyPool.setAll('dropRate', 0.3, false, false, 0, true);
-
-        this.enemyPool.forEach(function (enemy){
-            enemy.animations.add('fly', [0, 1, 2], 20, true);
-            enemy.animations.add('hit', [3, 1, 3, 2], 20, false);
-            enemy.events.onAnimationComplete.add(function (e){
-                e.play('fly');
-            }, this);
-        });
+        this.enemyPool = this.createPool('greenEnemy', 50, {reward: 100, dropRate: 0.3});
+        this.returnToFlyAfterHit(this.enemyPool, 'greenEnemy');
 
         this.nextEnemyAt = 0;
         this.enemyDelay = 1000;
         this.enemyInitialHealth = 2;
 
-        this.shooterPool = this.add.group();
-        this.shooterPool.enableBody = true;
-        this.shooterPool.physicsBodyType = Phaser.Physics.ARCADE;
-        this.shooterPool.createMultiple(20, 'whiteEnemy');
-        this.shooterPool.setAll('anchor.x', 0.5);
-        this.shooterPool.setAll('anchor.y', 0.5);
-        this.shooterPool.setAll('outOfBoundsKill', true);
-        this.shooterPool.setAll('checkWorldBounds', true);
-        this.shooterPool.setAll('reward', 400, false, false, 0, true);
-        this.shooterPool.setAll('dropRate', 0.1, false, false, 0, true);
-
-        this.shooterPool.forEach(function (shooter){
-            shooter.animations.add('fly', [0, 1, 2], 20, true);
-            shooter.animations.add('hit', [3, 1, 3, 2], 20, false);
-            shooter.events.onAnimationComplete.add(function (s){
-                s.play('fly');
-            }, this);
-        });
+        this.shooterPool = this.createPool('whiteEnemy', 20, {reward: 400, dropRate: 0.1});
+        this.returnToFlyAfterHit(this.shooterPool, 'whiteEnemy');
 
         // start spawning 5 seconds into the game
         this.nextShooterAt = this.time.now + 5000;
@@ -512,84 +547,49 @@ BasicGame.Game.prototype = {
         this.shooterShotDelay = 2000;
         this.shooterIntialHealth = 5;
 
-        this.bossPool = this.add.group();
-        this.bossPool.enableBody = true;
-        this.bossPool.physicsBodyType = Phaser.Physics.ARCADE;
-        this.bossPool.createMultiple(1, 'boss');
-        this.bossPool.setAll('anchor.x', 0.5);
-        this.bossPool.setAll('anchor.y', 0.5);
-        this.bossPool.setAll('outOfBoundsKill', true);
-        this.bossPool.setAll('checkWorldBounds', true);
-        this.bossPool.setAll('reward', 10000, false, false, 0, true);
-        this.bossPool.setAll('dropRate', 0, false, false, 0, true);
+        this.bossPool = this.createPool('boss', 1, {reward: 10000, dropRate: 0});
+        this.returnToFlyAfterHit(this.bossPool, 'boss');
 
-        this.bossPool.forEach(function (boss){
-            boss.animations.add('fly', [0, 1, 2], 20, true);
-            boss.animations.add('hit', [3, 1, 3, 2], 20, false);
-            boss.events.onAnimationComplete.add(function (b){
-                b.play('fly');
-            }, this);
-        });
-
-        this.boss = this.bossPool.getTop();
+        this.boss = this.bossPool.getChildren()[0];
         this.bossApproaching = false;
         this.bossInitialHealth = 100;
     },
 
+    // After the 'hit' flash finishes, go back to the looping 'fly' animation.
+    returnToFlyAfterHit: function (pool, texture){
+        pool.getChildren().forEach(function (sprite){
+            sprite.on('animationcomplete-' + texture + '-hit', function (){
+                sprite.play(texture + '-fly');
+            });
+        });
+    },
+
     setupBullets: function (){
-        this.enemyBulletPool = this.add.group();
-        this.enemyBulletPool.enableBody = true;
-        this.enemyBulletPool.physicsBodyType = Phaser.Physics.ARCADE;
-        this.enemyBulletPool.createMultiple(100, 'enemyBullet');
-        this.enemyBulletPool.setAll('anchor.x', 0.5);
-        this.enemyBulletPool.setAll('anchor.y', 0.5);
-        this.enemyBulletPool.setAll('outOfBoundsKill', true);
-        this.enemyBulletPool.setAll('checkWorldBounds', true);
-        this.enemyBulletPool.setAll('reward', 0, false, false, 0, true);
+        this.enemyBulletPool = this.createPool('enemyBullet', 100, {reward: 0});
 
-        this.bulletPool = this.add.group();
-        this.bulletPool.enableBody = true;
-        this.bulletPool.physicsBodyType = Phaser.Physics.ARCADE;
-
-        this.bulletPool.createMultiple(200, 'bullet');
-
-        this.bulletPool.setAll('anchor.x', 0.5);
-        this.bulletPool.setAll('anchor.y', 0.5);
-        this.bulletPool.setAll('outOfBoundsKill', true);
-        this.bulletPool.setAll('checkWorldBounds', true);
+        this.bulletPool = this.createPool('bullet', 200);
 
         this.nextShotAt = 0;
         this.shotDelay = 100;
     },
 
     setupExplosions: function (){
-        this.explosionPool = this.add.group();
-        this.explosionPool.enableBody = true;
-        this.explosionPool.physicsBodyType = Phaser.Physics.ARCADE;
+        this.explosionPool = this.createExplosionPool(1.5);
+        this.smallExplosionPool = this.createExplosionPool(0.5);
+    },
 
-        this.explosionPool.createMultiple(100, 'explosion');
-        this.explosionPool.setAll('anchor.x', 0.5);
-        this.explosionPool.setAll('anchor.y', 0.5);
-        this.explosionPool.setAll('scale.x', 1.5);
-        this.explosionPool.setAll('scale.y', 1.5);
+    // Explosions go back into their pool once the animation has played (Phaser 2's killOnComplete).
+    createExplosionPool: function (scale){
+        var pool = this.createPool('explosion', 100);
 
-        this.explosionPool.forEach(function (explosion){
-            explosion.animations.add('boom');
-        });
+        pool.getChildren().forEach(function (explosion){
+            explosion.setScale(scale);
+            explosion.on('animationcomplete-explosion-boom', function (){
+                this.kill(explosion);
+            }, this);
+        }, this);
 
-        this.smallExplosionPool = this.add.group();
-        this.smallExplosionPool.enableBody = true;
-        this.smallExplosionPool.physicsBodyType = Phaser.Physics.ARCADE;
-
-        this.smallExplosionPool.createMultiple(100, 'explosion');
-        this.smallExplosionPool.setAll('anchor.x', 0.5);
-        this.smallExplosionPool.setAll('anchor.y', 0.5);
-        this.smallExplosionPool.setAll('scale.x', 0.5);
-        this.smallExplosionPool.setAll('scale.y', 0.5);
-
-        this.smallExplosionPool.forEach(function (explosion){
-            explosion.animations.add('boom');
-        });
+        return pool;
     },
 
     setupText: function (){
@@ -762,12 +762,15 @@ BasicGame.Game.prototype = {
             this.spawnPowerUp(enemy);
             this.addToScore(enemy.reward);
 
-            if (enemy.key === 'boss'){
-                this.enemyPool.destroy();
-                this.shooterPool.destroy();
-                this.bossPool.destroy();
-                this.enemyBulletPool.destroy();
-                this.bossWarning.destroy();
+            if (enemy.texture.key === 'boss'){
+                // clear the remaining enemies and stop any more spawning or firing
+                // (destroying the groups, as before, would break the update loop in Phaser 4)
+                this.bossDefeated = true;
+                this.killAll(this.enemyPool);
+                this.killAll(this.shooterPool);
+                this.killAll(this.bossPool);
+                this.killAll(this.enemyBulletPool);
+                this.bossWarning.stop();
                 this.displayEnd(true);
             }
         }
@@ -789,12 +792,13 @@ BasicGame.Game.prototype = {
         this.score += score;
         this.scoreText.text = this.score;
 
-        if (this.score >= 2000 && this.bossPool.countDead() === 1 && !this.gameOver){
+        if (this.score >= 2000 && !this.bossSpawned && !this.gameOver){
             this.spawnBoss();
         }
     },
 
     spawnBoss: function (){
+        this.bossSpawned = true;
         this.bossApproaching = true;
         this.boss.reset(this.game.width / 2, 0, this.bossInitialHealth);
         this.physics.enable(this.boss, Phaser.Physics.ARCADE);
@@ -814,4 +818,4 @@ BasicGame.Game.prototype = {
         this.bossApproachingText.setShadow(3, 3, 'rgba(0,0,0,0.5)', 3);
         this.bossApproachingTextBlink = this.time.now + 350;
     }
-};
+});
