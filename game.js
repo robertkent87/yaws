@@ -6,11 +6,20 @@ BasicGame.Game = class extends Phaser.Scene {
 
 Object.assign(BasicGame.Game.prototype, {
     create: function (){
+        // A scene's clock only advances while the scene is running, so bring it up to date before
+        // the setup code below uses time.now to schedule things (Phaser 2's clock was always current).
+        this.time.now = this.game.loop.time;
+
         // the scene object is reused for every game, so clear anything left over from the last one
         this.bossSpawned = false;
         this.bossDefeated = false;
+        this.bossApproachingText = null;
+        this.endText = null;
+        this.returnText = null;
+        this.showReturn = false;
+        this.ghostUntil = null;
 
-        this.sea = this.add.tileSprite(0, 0, 1024, 768, 'sea');
+        this.sea = this.add.tileSprite(0, 0, 1024, 768, 'sea').setOrigin(0, 0);
         this.setupIslands();
 
         this.setupPlayer();
@@ -120,44 +129,67 @@ Object.assign(BasicGame.Game.prototype, {
     },
 
     setupDebugMode: function (){
-        this.debug_key = this.input.keyboard.addKey(Phaser.Keyboard.D);
-        this.debug_key.onDown.add(this.toggleDebugMode, this);
+        this.debug_key = this.input.keyboard.addKey('D');
+        this.debug_key.on('down', this.toggleDebugMode, this);
     },
 
     setupPowerUpTimer: function (){
-        this.powerup1_timer = this.time.create(false);
+        this.powerup1_timer = null;
         this.powerup1_remaining = 10;
 
-        this.powerup1_bar = this.add.bitmapData(10, 126);
-        this.powerup1_bar.context.fillStyle = '#fff';
-        this.add.sprite(22, 453, this.powerup1_bar);
+        // the white bar is drawn into a 10x126 area at 22, 453
+        this.powerup1_bar = this.add.graphics({x: 22, y: 453});
+        this.powerup1_bar_height = 126;
 
-        this.powerup1_bar_container = this.add.sprite(20, 450, 'powerupbar');
-        this.powerup1_bar_icon = this.add.sprite(12, 585, 'powerup1');
-        this.powerup1_bar_container.kill();
-        this.powerup1_bar_icon.kill();
+        this.powerup1_bar_container = this.add.image(20, 450, 'powerupbar').setOrigin(0, 0);
+        this.powerup1_bar_icon = this.add.image(12, 585, 'powerup1').setOrigin(0, 0);
+        this.powerup1_bar_container.setVisible(false);
+        this.powerup1_bar_icon.setVisible(false);
+    },
+
+    stopPowerUpTimer: function (){
+        if (this.powerup1_timer){
+            this.powerup1_timer.remove();
+            this.powerup1_timer = null;
+        }
     },
 
     toggleDebugMode: function (){
         this.debug_mode = !this.debug_mode;
-        this.debugText.text = 'Debug mode: ' + this.debug_mode;
+        this.debugText.setText('Debug mode: ' + this.debug_mode);
     },
 
     setupAudio: function (){
-        this.explosionSFX = this.add.audio('explosion');
-        this.playerExplosionSFX = this.add.audio('playerExplosion');
-        this.enemyFireSFX = this.add.audio('enemyFire');
-        this.playerFireSFX = this.add.audio('playerFire');
-        this.powerUpSFX = this.add.audio('powerUp');
-        this.bossWarning = this.add.audio('bossWarning');
-        this.gameMusic = this.add.audio('gameMusic');
-        this.victoryMusic = this.add.audio('victoryMusic');
+        this.explosionSFX = this.sound.add('explosion');
+        this.playerExplosionSFX = this.sound.add('playerExplosion');
+        this.enemyFireSFX = this.sound.add('enemyFire', {volume: 0.5});
+        this.playerFireSFX = this.sound.add('playerFire', {volume: 0.5});
+        this.powerUpSFX = this.sound.add('powerUp');
+        this.bossWarning = this.sound.add('bossWarning', {loop: true});
+        this.gameMusic = this.sound.add('gameMusic', {loop: true});
+        this.victoryMusic = this.sound.add('victoryMusic');
 
-        this.playerFireSFX.volume = 0.5;
-        this.enemyFireSFX.volume = 0.5;
-
-        this.gameMusic.loop = true;
         this.gameMusic.play();
+
+        this.events.once('shutdown', this.cleanUpAudio, this);
+    },
+
+    // Sounds belong to the whole game in Phaser 4, so remove this game's sounds when the scene
+    // shuts down, or they would pile up with every new game. Anything still playing, such as the
+    // victory music, is allowed to finish first, as it did before.
+    cleanUpAudio: function (){
+        [
+            this.explosionSFX, this.playerExplosionSFX, this.enemyFireSFX, this.playerFireSFX,
+            this.powerUpSFX, this.bossWarning, this.gameMusic, this.victoryMusic
+        ].forEach(function (sound){
+            if (sound.isPlaying && !sound.loop){
+                sound.once('complete', function (){
+                    sound.destroy();
+                });
+            } else {
+                sound.destroy();
+            }
+        });
     },
 
     checkCollisions: function (){
@@ -192,37 +224,36 @@ Object.assign(BasicGame.Game.prototype, {
 
     playerPowerUp: function (player, powerUp){
         this.addToScore(powerUp.reward);
-        powerUp.kill();
+        this.kill(powerUp);
         this.powerUpSFX.play();
 
         if (this.weaponLevel < 5){
             this.weaponLevel++;
         }
 
-        this.powerup1_timer.stop();
+        this.stopPowerUpTimer();
 
         this.powerup1_remaining = 10;
-        this.powerup1_timer.loop(1000, this.updatePowerUp1Counter, this);
-        this.powerup1_timer.start();
+        this.powerup1_timer = this.time.addEvent({
+            delay: 1000,
+            loop: true,
+            callback: this.updatePowerUp1Counter,
+            callbackScope: this
+        });
 
         this.drawPowerUpBar();
     },
 
     drawPowerUpBar: function (){
-        if (this.powerup1_remaining > 0){
-            this.powerup1_bar_container.revive();
-            this.powerup1_bar_icon.revive()
-        } else {
-            this.powerup1_bar_container.kill();
-            this.powerup1_bar_icon.kill();
-        }
+        this.powerup1_bar_container.setVisible(this.powerup1_remaining > 0);
+        this.powerup1_bar_icon.setVisible(this.powerup1_remaining > 0);
 
         var bar_height = 12.6 * this.powerup1_remaining,
-            y_pos = this.powerup1_bar.height - bar_height;
+            y_pos = this.powerup1_bar_height - bar_height;
 
-        this.powerup1_bar.context.clearRect(0, 0, this.powerup1_bar.width, this.powerup1_bar.height);
-        this.powerup1_bar.context.fillRect(0, y_pos, 10, bar_height);
-        this.powerup1_bar.dirty = true;
+        this.powerup1_bar.clear();
+        this.powerup1_bar.fillStyle(0xffffff);
+        this.powerup1_bar.fillRect(0, y_pos, 10, bar_height);
     },
 
     updatePowerUp1Counter: function (){
@@ -233,11 +264,11 @@ Object.assign(BasicGame.Game.prototype, {
 
             if (this.powerup1_remaining < 1){
                 this.weaponLevel = 0;
-                this.powerup1_timer.stop();
+                this.stopPowerUpTimer();
 
-                this.powerup1_bar.context.clearRect(0, 0, this.powerup1_bar.width, this.powerup1_bar.height);
-                this.powerup1_bar_container.kill();
-                this.powerup1_bar_icon.kill();
+                this.powerup1_bar.clear();
+                this.powerup1_bar_container.setVisible(false);
+                this.powerup1_bar_icon.setVisible(false);
             }
         }
 
@@ -333,7 +364,7 @@ Object.assign(BasicGame.Game.prototype, {
         }
 
         if (this.zKey.isDown || pointer.isDown){
-            if (this.returnText && this.returnText.exists){
+            if (this.returnText){
                 this.quitGame();
             } else {
                 this.fire();
@@ -341,30 +372,18 @@ Object.assign(BasicGame.Game.prototype, {
         }
     },
 
-    quitGame: function (pointer){
-        this.sea.destroy();
-        this.player.destroy();
-        this.enemyPool.destroy();
-        this.bulletPool.destroy();
-        this.explosionPool.destroy();
-        this.shooterPool.destroy();
-        this.enemyBulletPool.destroy();
-        this.powerUpPool.destroy();
-        this.bossPool.destroy();
-        this.instructions.destroy();
-        this.scoreText.destroy();
-        this.endText.destroy();
-        this.returnText.destroy();
-
-        this.state.start('MainMenu');
+    quitGame: function (){
+        // changing scene removes everything this scene created
+        this.scene.start('MainMenu');
     },
 
     processDelayedEffects: function (){
-        if (this.instructions.exists && this.time.now > this.instExpire){
+        if (this.instructions && this.time.now > this.instExpire){
             this.instructions.destroy();
+            this.instructions = null;
         }
 
-        if (this.bossApproachingText && this.bossApproachingText.exists && this.time.now > this.bossApproachingTextBlink){
+        if (this.bossApproachingText && this.time.now > this.bossApproachingTextBlink){
             this.bossApproachingTextBlink = this.time.now + 350;
 
             // toggle opacity
@@ -377,19 +396,18 @@ Object.assign(BasicGame.Game.prototype, {
 
         if (this.ghostUntil && this.ghostUntil < this.time.now){
             this.ghostUntil = null;
-            this.player.play('fly');
+            this.player.play('player-fly');
         }
 
         if (this.showReturn && this.time.now > this.showReturn){
             this.returnText = this.add.text(
-                this.game.width / 2, 400,
+                this.scale.width / 2, 400,
                 'Press Z or tap game \nto go back to main menu',
-                {font: '16px "8bit_wondernominal"', fill: '#fff', align: 'center'}
+                {font: '16px "8bit_wondernominal"', color: '#fff', align: 'center'}
             );
-            this.returnText.anchor.setTo(Math.round(this.returnText.width * 0.5) / this.returnText.width, 0);
-            this.returnText.stroke = '#000000';
-            this.returnText.strokeThickness = 2;
-            this.returnText.setShadow(2, 2, 'rgba(0,0,0,0.5)', 2);
+            this.returnText.setStroke('#000000', 2);
+            this.returnText.setShadow(2, 2, 'rgba(0,0,0,0.5)', 2, true, true);
+            BasicGame.centreText(this.returnText, 0);
 
             this.showReturn = false;
         }
@@ -398,6 +416,7 @@ Object.assign(BasicGame.Game.prototype, {
             this.bossApproaching = false;
             this.bossWarning.stop();
             this.bossApproachingText.destroy();
+            this.bossApproachingText = null;
             //this.boss.health = 500;
             this.boss.nextShotAt = 0;
 
@@ -409,12 +428,13 @@ Object.assign(BasicGame.Game.prototype, {
     },
 
     displayEnd: function (win){
-        if (this.endText && this.endText.exists){
+        if (this.endText){
             return;
         }
 
-        if (this.bossApproachingText && this.bossApproachingText.exists){
+        if (this.bossApproachingText){
             this.bossApproachingText.destroy();
+            this.bossApproachingText = null;
         }
 
         this.gameOver = true;
@@ -424,21 +444,20 @@ Object.assign(BasicGame.Game.prototype, {
             this.victoryMusic.play();
         }
 
-        this.powerup1_timer.stop();
-        this.powerup1_bar_container.kill();
-        this.powerup1_bar_icon.kill();
-        this.powerup1_bar.context.clearRect(0, 0, this.powerup1_bar.width, this.powerup1_bar.height);
+        this.stopPowerUpTimer();
+        this.powerup1_bar_container.setVisible(false);
+        this.powerup1_bar_icon.setVisible(false);
+        this.powerup1_bar.clear();
 
         var msg = win ? 'You win' : 'Game Over';
         this.endText = this.add.text(
-            this.game.width / 2, 320,
+            this.scale.width / 2, 320,
             msg,
-            {font: '60px "8bit_wondernominal"', fill: '#fff'}
+            {font: '60px "8bit_wondernominal"', color: '#fff'}
         );
-        this.endText.anchor.setTo(Math.round(this.endText.width * 0.5) / this.endText.width, 0);
-        this.endText.stroke = '#000000';
-        this.endText.strokeThickness = 5;
-        this.endText.setShadow(5, 5, 'rgba(0,0,0,0.5)', 5);
+        this.endText.setStroke('#000000', 5);
+        this.endText.setShadow(5, 5, 'rgba(0,0,0,0.5)', 5, true, true);
+        BasicGame.centreText(this.endText, 0);
         this.showReturn = this.time.now + 2000;
     },
 
@@ -448,7 +467,8 @@ Object.assign(BasicGame.Game.prototype, {
             this.shooterPool, this.bossPool, this.enemyBulletPool, this.bulletPool
         ].forEach(this.cullOffscreen, this);
 
-        this.sea.tilePosition.y += 0.2;
+        // Phaser 4 offsets the tile pattern the opposite way to Phaser 2, so this scrolls the sea down the screen
+        this.sea.tilePositionY -= 0.2;
         this.spawnIslands();
 
         this.checkCollisions();
@@ -595,42 +615,35 @@ Object.assign(BasicGame.Game.prototype, {
 
     setupText: function (){
         this.instructions = this.add.text(
-            this.game.width / 2, 600,
+            this.scale.width / 2, 600,
             'Use arrow keys to move, Press Z to fire\n' + 'Tapping or Clicking does both',
-            {font: '15px "8bit_wondernominal"', fill: '#fff', align: 'center'}
+            {font: '15px "8bit_wondernominal"', color: '#fff', align: 'center'}
         );
-        this.instructions.anchor.setTo(Math.round(this.instructions.width * 0.5) / this.instructions.width, 1);
-        this.instructions.stroke = '#000000';
-        this.instructions.strokeThickness = 2;
-        this.instructions.setShadow(2, 2, 'rgba(0,0,0,0.5)', 2);
+        this.instructions.setStroke('#000000', 2);
+        this.instructions.setShadow(2, 2, 'rgba(0,0,0,0.5)', 2, true, true);
+        BasicGame.centreText(this.instructions, 1);
         this.instExpire = this.time.now + 10000;
 
         this.score = 0;
         this.scoreText = this.add.text(
-            this.game.width / 2, 30,
+            this.scale.width / 2, 30,
             '' + this.score,
-            {font: '15px "8bit_wondernominal"', fill: '#fff', align: 'center'}
+            {font: '15px "8bit_wondernominal"', color: '#fff', align: 'center'}
         );
-        this.scoreText.anchor.setTo(Math.round(this.scoreText.width * 0.5) / this.scoreText.width, 1);
-        this.scoreText.stroke = '#000000';
-        this.scoreText.strokeThickness = 2;
-        this.scoreText.setShadow(2, 2, 'rgba(0,0,0,0.5)', 2);
+        this.scoreText.setStroke('#000000', 2);
+        this.scoreText.setShadow(2, 2, 'rgba(0,0,0,0.5)', 2, true, true);
+        BasicGame.centreText(this.scoreText, 1);
 
         // Debug Mode
         this.debug_mode = false;
         this.debugText = this.add.text(
-            this.game.width / 2, 60,
+            this.scale.width / 2, 60,
             'Debug mode: ' + this.debug_mode,
-            {font: '15px "8bit_wondernominal"', fill: '#fff', align: 'center'}
+            {font: '15px "8bit_wondernominal"', color: '#fff', align: 'center'}
         );
-        this.debugText.anchor.setTo(Math.round(this.debugText.width * 0.5) / this.debugText.width, 1);
-        this.debugText.stroke = '#000000';
-        this.debugText.strokeThickness = 2;
-        this.debugText.setShadow(2, 2, 'rgba(0,0,0,0.5)', 2);
-    },
-
-    render: function (){
-//        this.game.debug.body(this.player);
+        this.debugText.setStroke('#000000', 2);
+        this.debugText.setShadow(2, 2, 'rgba(0,0,0,0.5)', 2, true, true);
+        BasicGame.centreText(this.debugText, 1);
     },
 
     explode: function (sprite){
@@ -791,7 +804,7 @@ Object.assign(BasicGame.Game.prototype, {
 
     addToScore: function (score){
         this.score += score;
-        this.scoreText.text = this.score;
+        this.scoreText.setText('' + this.score);
 
         if (this.score >= 2000 && !this.bossSpawned && !this.gameOver){
             this.spawnBoss();
@@ -801,22 +814,20 @@ Object.assign(BasicGame.Game.prototype, {
     spawnBoss: function (){
         this.bossSpawned = true;
         this.bossApproaching = true;
-        this.boss.reset(this.game.width / 2, 0, this.bossInitialHealth);
-        this.physics.enable(this.boss, Phaser.Physics.ARCADE);
+        this.spawn(this.boss, this.scale.width / 2, 0, this.bossInitialHealth);
         this.boss.body.velocity.y = 15;
-        this.boss.play('fly');
-        this.bossWarning.play('', 0, 1, true);
+        this.boss.play('boss-fly');
+        this.bossWarning.play();
 
 
         this.bossApproachingText = this.add.text(
-            this.game.width / 2, 320,
+            this.scale.width / 2, 320,
             'Boss Approaching',
-            {font: '30px "8bit_wondernominal"', fill: '#fff', align: 'center'}
+            {font: '30px "8bit_wondernominal"', color: '#fff', align: 'center'}
         );
-        this.bossApproachingText.anchor.setTo(Math.round(this.bossApproachingText.width * 0.5) / this.bossApproachingText.width, 1);
-        this.bossApproachingText.stroke = '#000000';
-        this.bossApproachingText.strokeThickness = 3;
-        this.bossApproachingText.setShadow(3, 3, 'rgba(0,0,0,0.5)', 3);
+        this.bossApproachingText.setStroke('#000000', 3);
+        this.bossApproachingText.setShadow(3, 3, 'rgba(0,0,0,0.5)', 3, true, true);
+        BasicGame.centreText(this.bossApproachingText, 1);
         this.bossApproachingTextBlink = this.time.now + 350;
     }
 });
