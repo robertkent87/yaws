@@ -2,7 +2,7 @@
 
 ## Upcoming features
 
-- [ ] Upgrade Phaser from the vendored v2.0.6 to the latest release. Moving to Phaser 3 or later is a rewrite rather than a drop-in swap: states become scenes, groups and pools work differently, and the loader and scale manager APIs have changed.
+- [x] Upgrade Phaser from the vendored v2.0.6 to the latest release (now v4.2.1). Moving to Phaser 3 or later is a rewrite rather than a drop-in swap: states become scenes, groups and pools work differently, and the loader and scale manager APIs have changed.
   - Do this before the larger features below (progress bar and mini bosses, new weapons, shield, boss health bar, gamepad support). They depend heavily on Phaser's graphics, physics and input APIs, so building them on v2.0.6 would mean building them twice.
   - Fix the known issues and "Enemies shouldn't shoot backward" first: they are quick game-logic fixes that carry over, and they leave the current game as a correct reference to test the rewrite against.
 - [ ] Better font
@@ -30,4 +30,7 @@
 ## Known issues
 
 - [x] Boss only uses one firing pattern: `enemyFire()` aims straight at the player while `boss.health > 250`, but `bossInitialHealth` is `100`, so only the spread pattern is ever used.
+- [ ] Mobile layout: `index.html` has no viewport meta tag, so phones lay the page out about 980 px wide and the game isn't scaled to the screen. Phaser 2's `forceLandscape` setting was dropped in the Phaser 4 upgrade (Phaser 4 has no equivalent, and the game is portrait anyway).
+- [ ] Holding Z (or the pointer) through the end of a game goes back to the menu and starts a new game straight away, because the menu also checks whether Z is held. Starting should need a fresh press.
+- [ ] `index.html` still shows an old hard-coded "Upcoming features" list, which duplicates and contradicts this file, and loads Bootstrap from a CDN for it.
 - [x] Remove leftover `console.log` calls in `mainMenu.js` (game width) and `enemyFire()` in `game.js` (boss health on every volley).

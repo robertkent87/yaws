@@ -1,6 +1,6 @@
 # YAWS — Untitled WW2 Shmup Game
 
-A small vertical-scrolling shoot 'em up with a WW2 theme, built with [Phaser 2](https://phaser.io) (v2.0.6, Arcade Physics build). You fly over an endless sea, shoot down waves of enemy planes, collect power-ups to widen your spread shot, and face a boss.
+A small vertical-scrolling shoot 'em up with a WW2 theme, built with [Phaser 4](https://phaser.io) (v4.2.1) and its Arcade physics. You fly over an endless sea, shoot down waves of enemy planes, collect power-ups to widen your spread shot, and face a boss.
 
 The project started from the template in [HTML5 Shoot 'em Up in an Afternoon](https://leanpub.com/html5shootemupinanafternoon) by Bryan Bibat, and has been extended since.
 
@@ -54,13 +54,16 @@ The game renders at 576×768. On desktop it's centred horizontally. On mobile it
 
 ```
 yaws/
-├── index.html                    Entry page: loads Phaser, the state scripts and the CSS
-├── app.js                        Creates the Phaser.Game (576×768) and registers the states
-├── boot.js                       Boot state: defines the BasicGame namespace, sets scaling and input, loads the loading bar
-├── preloader.js                  Preloader state: shows a progress bar and loads every image, spritesheet and sound
-├── mainMenu.js                   MainMenu state: title screen, waits for Z or a tap
-├── game.js                       Game state: all gameplay (player, enemies, bullets, power-ups, boss, HUD, audio)
-├── phaser-arcade-physics.min.js  Phaser v2.0.6, a vendored copy (Arcade Physics only)
+├── index.html                    Entry page: loads Phaser, the scene scripts and the CSS
+├── app.js                        Creates the Phaser.Game from a config (576×768, Arcade physics, scenes)
+├── boot.js                       Boot scene: defines the BasicGame namespace and a text helper, sets mobile scaling,
+│                                 waits for the web font, loads the loading bar
+├── preloader.js                  Preloader scene: shows a progress bar, loads every image, spritesheet and sound,
+│                                 and creates the animations
+├── mainMenu.js                   MainMenu scene: title screen, waits for Z or a tap
+├── game.js                       Game scene: all gameplay (player, enemies, bullets, power-ups, boss, HUD, audio)
+├── phaser.min.js                 Phaser v4.2.1, a vendored copy
+├── TESTING.md                    Manual test checklist
 ├── css/
 │   ├── style.css                 Page styles and the @font-face for the 8-bit font
 │   └── 8-bit_wonder-webfont.*    "8-Bit Wonder" web font (eot/svg/ttf/woff), used for all in-game text
@@ -69,9 +72,9 @@ yaws/
 └── LICENSE                       MIT
 ```
 
-### State flow
+### Scene flow
 
-The game uses Phaser's state manager. Each state is defined on the global `BasicGame` object:
+The game uses Phaser's scene manager. Each scene is a `Phaser.Scene` subclass defined on the global `BasicGame` object, with its methods added to the class's prototype by `Object.assign`:
 
 ```
 Boot ──► Preloader ──► MainMenu ──► Game
@@ -83,12 +86,12 @@ The scripts must load in the order given in `index.html`, because `boot.js` crea
 
 ### How `game.js` is organised
 
-`BasicGame.Game.prototype` follows the usual Phaser lifecycle:
+`BasicGame.Game` follows the usual Phaser scene lifecycle:
 
-- **`create()`** calls a series of `setup*` methods: `setupIslands`, `setupPlayer`, `setupPlayerIcons` (power-ups and lives), `setupEnemies` (green enemies, shooters and the boss), `setupBullets`, `setupExplosions`, `setupText` (instructions, score and debug label), `setupAudio`, `setupPowerUpTimer` and `setupDebugMode`.
-- **`update()`** runs every frame. It scrolls the sea, then calls `spawnIslands`, `checkCollisions`, `spawnEnemies`, `enemyFire`, `processPlayerInput` and `processDelayedEffects` (timers, blinking text, the boss arriving, the return-to-menu prompt).
+- **`create()`** resets the state left over from the previous game (the scene object is reused), then calls a series of `setup*` methods: `setupIslands`, `setupPlayer`, `setupPlayerIcons` (power-ups and lives), `setupEnemies` (green enemies, shooters and the boss), `setupBullets`, `setupExplosions`, `setupText` (instructions, score and debug label), `setupAudio`, `setupPowerUpTimer` and `setupDebugMode`.
+- **`update()`** runs every frame. It removes pooled sprites that have left the screen, scrolls the sea, then calls `spawnIslands`, `checkCollisions`, `spawnEnemies`, `enemyFire`, `processPlayerInput` and `processDelayedEffects` (timers, blinking text, the boss arriving, the return-to-menu prompt).
 
-Every entity (enemies, bullets, explosions, power-ups, islands) uses **object pools**: Phaser groups filled up front with `createMultiple` and reused with `getFirstExists(false)` / `reset()`. Nothing is created during play.
+Every entity (enemies, bullets, explosions, power-ups, islands) uses **object pools**: Arcade physics groups filled up front by `createPool()` and reused with `getFirstDead(false)` and `spawn()`. Phaser 4 sprites have no kill, reset or health of their own, so `game.js` has small helpers for them: `spawn()`, `kill()`, `damageSprite()`, and `cullOffscreen()`, which frees sprites that leave the screen. Nothing is created during play.
 
 Most tuning values are set in the `setup*` methods. Look there to change difficulty:
 
@@ -104,16 +107,16 @@ Most tuning values are set in the `setup*` methods. Look there to change difficu
 
 ### Assets
 
-`preloader.js` loads assets under keys (for example `greenEnemy`, `boss`, `playerFire`), and `game.js` refers to them by those keys. Spritesheet frame sizes are set there too: player 64×64, enemies and explosions 32×32, boss 93×75.
+`preloader.js` loads assets under keys (for example `greenEnemy`, `boss`, `playerFire`), and `game.js` refers to them by those keys. Spritesheet frame sizes are set there too: player 64×64, enemies and explosions 32×32, boss 93×75. Animations are global in Phaser 4, so `preloader.js` also creates them all once, keyed by texture and name (for example `greenEnemy-fly`, `player-ghost`, `explosion-boom`).
 
 Several files in `assets/` are not loaded yet: `bomb.png`, `bomb-blast.png`, `destroyer.png`, `sub.png`, `enemy-bullet.png`, `powerup1.png`, `powerup2.png`, `explosion.wav`, `enemy-fire.wav` and `player-fire.wav`. They are probably meant for planned features.
 
 ## Development notes
 
 - **No tooling:** edit the JS files and reload the browser. The `.idea/` folder holds JetBrains (PhpStorm/WebStorm) project settings.
-- **Phaser version:** the game targets the Phaser **2.0.x** API (`Phaser.Game`, `game.state`, `this.load.spritesheet(key, url, w, h)`, `scale.setScreenSize`). It is not compatible with Phaser 3. Upgrading to a later Phaser 2 / CE release may need small API changes.
-- **Leftover debug output:** `mainMenu.js` logs the game width, and `enemyFire()` logs the boss's health on every volley.
-- **Boss firing pattern:** `enemyFire()` aims straight at the player while `boss.health > 250` and spreads its shots otherwise. Because `bossInitialHealth` is `100`, only the spread pattern is ever used.
+- **Phaser version:** the game uses the Phaser **4** API (scenes, the Arcade physics plugin, global animations). `phaser.min.js` is the standard build from Phaser's `dist/` folder; to update it, replace the file with a newer 4.x build and work through [TESTING.md](TESTING.md).
+- **Testing:** there are no automated tests. [TESTING.md](TESTING.md) lists the behaviour to check by hand after changes.
+- **Hitboxes:** set `arcade.debug` to `true` in `app.js` to draw every physics body and its velocity.
 
 ### Planned features
 
