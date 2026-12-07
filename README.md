@@ -45,7 +45,7 @@ npx http-server -p 8000
 # open http://localhost:8000
 ```
 
-The game renders at 576×768. On desktop it's centred horizontally. On mobile it scales to fit (between 480×260 and 1024×768).
+The game renders at 576×768. On desktop it's centred horizontally. On mobile it scales down to fit the screen, and is never shown larger than 576×768.
 
 ## Project structure
 

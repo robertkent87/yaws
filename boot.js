@@ -33,13 +33,13 @@ Object.assign(BasicGame.Boot.prototype, {
       //  If you have any desktop specific settings, they can go in here
       //  (horizontal centring is set in the game config in app.js)
     } else {
-      //  Same goes for mobile settings.
-      //  In this case we're saying "scale the game to fit, no lower than 480x260 and no higher than 1024x768"
+      //  On mobile, make the game container fill the screen and scale the game to fit inside it,
+      //  never larger than its real size (576x768)
       var scale = this.scale;
+      scale.parent.classList.add('fit-screen');
       scale.scaleMode = Phaser.Scale.FIT;
       scale.displaySize.setAspectMode(Phaser.Scale.FIT);
-      scale.displaySize.setMin(480, 260);
-      scale.displaySize.setMax(1024, 768);
+      scale.displaySize.setMax(576, 768);
       scale.refresh();
     }
 

@@ -16,6 +16,13 @@ body {
     background: #333;
 }
 
+/* Added on mobile by boot.js, so the game scales to fit the whole screen */
+#gameContainer.fit-screen {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+}
+
 #gameContainer canvas {
     margin: 0 auto;
 }
