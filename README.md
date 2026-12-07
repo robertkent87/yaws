@@ -23,10 +23,7 @@ The project started from the template in [HTML5 Shoot 'em Up in an Afternoon](ht
 
 ## Running the game
 
-The game is plain static HTML and JavaScript. There is no build step and nothing to install. It does need to be **served over HTTP**, because:
-
-- Phaser loads images and audio with XHR, which browsers block on `file://` URLs.
-- Bootstrap is loaded from a protocol-relative CDN URL (`//cdnjs...`), which won't resolve from `file://`.
+The game is plain static HTML and JavaScript. There is no build step and nothing to install. It does need to be **served over HTTP**, because Phaser loads images and audio with XHR, which browsers block on `file://` URLs.
 
 Any static web server works. Pick one:
 
